@@ -13,7 +13,7 @@ vi.mock("@/lib/grpc/interceptors/error-classification", () => ({
 }));
 
 vi.mock("@zitadel/client", () => ({
-  Code: { FailedPrecondition: 9, PermissionDenied: 7 },
+  Code: { FailedPrecondition: 9, PermissionDenied: 7, NotFound: 5 },
   ConnectError: class MockConnectError extends Error {
     code: number;
     rawMessage: string;
@@ -277,5 +277,78 @@ describe("loginWithOIDCAndSession", () => {
       expect(result.redirect).not.toContain("data:");
       expect(result.redirect).toContain("/signedin");
     }
+  });
+  describe("a request that is gone", () => {
+    const callLogin = () =>
+      loginWithOIDCAndSession({
+        serviceConfig: { baseUrl: mockServiceUrl },
+        authRequest: mockAuthRequest,
+        sessionId: mockSessionId,
+        sessions: mockSessions,
+        sessionCookies: mockCookies,
+      });
+
+    beforeEach(() => {
+      vi.mocked(sessionModule.isSessionValid).mockResolvedValue(true);
+      vi.mocked(zitadelModule.getLoginSettings).mockResolvedValue({} as any);
+    });
+
+    it("sends an already handled auth request to the expired page, not /signedin", async () => {
+      const { ConnectError } = await import("@zitadel/client");
+      vi.mocked(zitadelModule.createCallback).mockRejectedValue(
+        new ConnectError("Kimlik Doğrulama İsteği zaten işlenmiş (COMMAND-Sx208nt)", 9),
+      );
+
+      await expect(callLogin()).resolves.toEqual({ redirect: "/request-expired?organization=org-123" });
+    });
+
+    it("sends an auth request that no longer exists to the expired page", async () => {
+      const { ConnectError } = await import("@zitadel/client");
+      vi.mocked(zitadelModule.createCallback).mockRejectedValue(
+        new ConnectError("Errors.AuthRequest.NotExisting (COMMAND-jae5P)", 5),
+      );
+
+      await expect(callLogin()).resolves.toEqual({ redirect: "/request-expired?organization=org-123" });
+    });
+
+    it.each([
+      ["already handled", "Errors.AuthRequest.AlreadyHandled (COMMAND-Sx208nt)", 9],
+      ["no longer existing", "Errors.AuthRequest.NotExisting (COMMAND-jae5P)", 5],
+    ])("shows the expired page for an %s request even when a defaultRedirectUri is set", async (_, message, code) => {
+      const { ConnectError } = await import("@zitadel/client");
+      vi.mocked(zitadelModule.createCallback).mockRejectedValue(new ConnectError(message, code));
+      vi.mocked(zitadelModule.getLoginSettings).mockResolvedValue({
+        defaultRedirectUri: "https://hub.example.com",
+      } as any);
+
+      await expect(callLogin()).resolves.toEqual({ redirect: "/request-expired?organization=org-123" });
+      expect(zitadelModule.getLoginSettings).not.toHaveBeenCalled();
+    });
+
+    it("keeps the defaultRedirectUri for other FailedPrecondition errors", async () => {
+      const { ConnectError } = await import("@zitadel/client");
+      vi.mocked(zitadelModule.createCallback).mockRejectedValue(
+        new ConnectError("Errors.User.NotAllowedOrg (COMMAND-59ljd)", 9),
+      );
+      vi.mocked(zitadelModule.getLoginSettings).mockResolvedValue({
+        defaultRedirectUri: "https://hub.example.com",
+      } as any);
+
+      await expect(callLogin()).resolves.toEqual({ redirect: "https://hub.example.com" });
+    });
+
+    it("keeps /signedin for other FailedPrecondition errors", async () => {
+      const { ConnectError } = await import("@zitadel/client");
+      vi.mocked(zitadelModule.createCallback).mockRejectedValue(
+        new ConnectError("Errors.User.NotAllowedOrg (COMMAND-59ljd)", 9),
+      );
+
+      const result = await callLogin();
+
+      expect(result).toHaveProperty("redirect");
+      if ("redirect" in result) {
+        expect(result.redirect).toContain("/signedin?");
+      }
+    });
   });
 });

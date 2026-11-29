@@ -519,6 +519,11 @@
       "generic": "Your account isn't authorized for this app. Ask your administrator for access.",
       "hub": "Continue",
       "signOut": "Sign out"
+    },
+    "requestExpired": {
+      "title": "This sign-in link has expired",
+      "description": "The sign-in link you opened is no longer valid. Open the app you were using again; sign-in starts there.",
+      "hub": "Continue"
     }
   }
 }

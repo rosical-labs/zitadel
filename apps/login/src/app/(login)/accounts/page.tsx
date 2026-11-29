@@ -3,6 +3,8 @@ import { SessionsList } from "@/components/sessions-list";
 import { Translated } from "@/components/translated";
 import { sessionRowClasses } from "@/digisat/ui/list-styles";
 import { getAllSessions } from "@/lib/cookies";
+import { requestExpiredUrl } from "@/lib/request-expired";
+import { isRequestGone } from "@/lib/request-lookup";
 import { getServiceConfig } from "@/lib/service-url";
 import { getBrandingSettings, getDefaultOrg, listSessions, ServiceConfig } from "@/lib/zitadel";
 import { UserPlusIcon } from "@heroicons/react/24/outline";
@@ -14,6 +16,7 @@ import { getTranslations } from "next-intl/server";
 // import { getLocale } from "next-intl/server";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("accounts");
@@ -78,6 +81,11 @@ export default async function Page(props: { searchParams: Promise<Record<string 
 
   const _headers = await headers();
   const { serviceConfig } = getServiceConfig(_headers);
+
+  // An auth request that is already handled or expired cannot finish a sign-in: stop before the user starts one.
+  if (await isRequestGone(requestId, serviceConfig)) {
+    redirect(requestExpiredUrl(organization));
+  }
 
   let defaultOrganization;
   if (!organization) {
