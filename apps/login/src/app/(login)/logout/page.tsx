@@ -1,6 +1,7 @@
 import { DynamicTheme } from "@/components/dynamic-theme";
 import { SessionsClearList } from "@/components/sessions-clear-list";
 import { Translated } from "@/components/translated";
+import { isSafeRedirectUri } from "@/lib/client-utils";
 import { getAllSessionCookieIds } from "@/lib/cookies";
 import { getServiceConfig } from "@/lib/service-url";
 import { getBrandingSettings, getDefaultOrg, listSessions, ServiceConfig } from "@/lib/zitadel";
@@ -9,6 +10,7 @@ import { Organization } from "@zitadel/proto/zitadel/org/v2/org_pb";
 import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("logout");
@@ -69,6 +71,15 @@ export default async function Page(props: { searchParams: Promise<Record<string 
   }
 
   let sessions = await loadSessions({ serviceConfig });
+
+  // No session is left to end, so the sign-out is complete: return to the RP. The URI is trusted only from the
+  // verified logout token, never from the raw post_logout_redirect query parameter. It is absolute: redirect() as is.
+  if (sessions.length === 0 && postLogoutRedirectUri) {
+    if (isSafeRedirectUri(postLogoutRedirectUri)) {
+      redirect(postLogoutRedirectUri);
+    }
+    console.warn("Blocked unsafe post_logout_redirect_uri from the logout token:", postLogoutRedirectUri);
+  }
 
   const branding = await getBrandingSettings({ serviceConfig, organization: organization ?? defaultOrganization });
 
