@@ -27,6 +27,9 @@
     "noAccess": {
       "hub": "digisat'a git"
     },
+    "requestExpired": {
+      "hub": "digisat'a git"
+    },
     "brand": {
       "headline": "tek hesap, tüm digisat.",
       "lead": "Bir kez giriş yapın, tüm digisat uygulamalarına aynı hesapla geçin."

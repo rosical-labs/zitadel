@@ -3,12 +3,15 @@ import { SignInWithIdp } from "@/components/sign-in-with-idp";
 import { Translated } from "@/components/translated";
 import { UsernameForm } from "@/components/username-form";
 import { ContextLabel } from "@/digisat/ui/context-label";
+import { requestExpiredUrl } from "@/lib/request-expired";
+import { isRequestGone } from "@/lib/request-lookup";
 import { getServiceConfig } from "@/lib/service-url";
 import { getActiveIdentityProviders, getBrandingSettings, getDefaultOrg, getLoginSettings } from "@/lib/zitadel";
 import { Organization } from "@zitadel/proto/zitadel/org/v2/org_pb";
 import { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("loginname");
@@ -31,6 +34,11 @@ export default async function Page(props: { searchParams: Promise<Record<string 
 
   const _headers = await headers();
   const { serviceConfig } = getServiceConfig(_headers);
+
+  // An auth request that is already handled or expired cannot finish a sign-in: stop before the user starts one.
+  if (await isRequestGone(requestId, serviceConfig)) {
+    redirect(requestExpiredUrl(organization));
+  }
 
   let defaultOrganization;
   if (!organization) {

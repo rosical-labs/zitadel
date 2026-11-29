@@ -27,6 +27,9 @@
     "noAccess": {
       "hub": "Go to digisat"
     },
+    "requestExpired": {
+      "hub": "Go to digisat"
+    },
     "brand": {
       "headline": "one account, all of digisat.",
       "lead": "Sign in once and move between all digisat apps with the same account."

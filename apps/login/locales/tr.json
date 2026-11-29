@@ -519,6 +519,11 @@
       "generic": "Hesabınız bu uygulama için yetkili değil. Yöneticinizden erişim isteyin.",
       "hub": "Devam et",
       "signOut": "Çıkış yap"
+    },
+    "requestExpired": {
+      "title": "Bu giriş bağlantısının süresi doldu",
+      "description": "Açtığınız giriş bağlantısı artık geçerli değil. Kullandığınız uygulamayı yeniden açın; giriş oradan başlar.",
+      "hub": "Devam et"
     }
   }
 }

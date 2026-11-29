@@ -4,6 +4,7 @@ import { getAccessDeniedMessageKey } from "@/lib/access-denied";
 import { isSafeRedirectUri } from "@/lib/client-utils";
 import { Cookie } from "@/lib/cookies";
 import { isClassifiedError } from "@/lib/grpc/interceptors/error-classification";
+import { isRequestGoneError, requestExpiredUrl } from "@/lib/request-expired";
 import { sendLoginname, SendLoginnameCommand } from "@/lib/server/loginname";
 import { createResponse, getLoginSettings, ServiceConfig } from "@/lib/zitadel";
 import { Code, create } from "@zitadel/client";
@@ -106,6 +107,11 @@ export async function loginWithSAMLAndSession({
       } catch (error: unknown) {
         // handle already handled gracefully as these could come up if old emails with requestId are used (reset password, register emails etc.)
         console.error(error);
+
+        // A request that is gone (NotFound or already handled) cannot finish: the expired page says why and offers the hub.
+        if (isRequestGoneError(error)) {
+          return { redirect: requestExpiredUrl(selectedSession.factors?.user?.organizationId) };
+        }
 
         if (isClassifiedError(error) && error.code === Code.FailedPrecondition) {
           const loginSettings = await getLoginSettings({
